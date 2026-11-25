@@ -7,6 +7,7 @@ namespace PixelBar_App;
 public partial class App : Application
 {
     public static MainWindow? MainWindowInstance { get; private set; }
+    private SingleInstanceService? _singleInstance;
 
     public App()
     {
@@ -32,6 +33,21 @@ public partial class App : Application
             return;
         }
 
+        _singleInstance = new SingleInstanceService();
+        if (!_singleInstance.IsPrimary)
+        {
+            try
+            {
+                var silentLaunch = StartupLaunchPolicy.ShouldStartInTray(args.Arguments, false);
+                _singleInstance.NotifyPrimary(!silentLaunch);
+            }
+            catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
+            _singleInstance.Dispose();
+            _singleInstance = null;
+            Exit();
+            return;
+        }
+
         var settings = AppSettingsService.Instance.Current;
         var startInTray = StartupLaunchPolicy.ShouldStartInTray(args.Arguments, settings.SilentStartup);
         if (settings.RunAtStartup)
@@ -41,6 +57,7 @@ public partial class App : Application
         }
 
         MainWindowInstance = new MainWindow();
+        _singleInstance.StartListening(MainWindowInstance.DispatcherQueue, () => MainWindowInstance?.ShowFromTray());
         // 静默启动没有页面 Loaded，也要为歌词等后台功能完成设备选择。
         try { PixelBarService.Instance.EnsureDefaultDevice(); }
         catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }

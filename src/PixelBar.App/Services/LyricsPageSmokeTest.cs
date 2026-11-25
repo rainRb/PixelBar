@@ -149,6 +149,10 @@ internal static class LyricsPageSmokeTest
         await Task.Delay(100);
         if (window.AppWindow.IsVisible || !TrayIconService.Instance.IsVisible)
             throw new InvalidOperationException("Silent startup did not hide the window and retain the tray icon.");
+        if (!TrayIconService.Instance.TestTaskbarRecovery())
+            throw new InvalidOperationException("Tray icon was not restored after taskbar recreation.");
+        if (!TrayIconService.Instance.TestMissingIconRecovery())
+            throw new InvalidOperationException("Missing tray icon was not restored when hiding the window again.");
         window.ShowFromTray();
         await Task.Delay(150);
         if (!window.AppWindow.IsVisible || TrayIconService.Instance.IsVisible)
@@ -162,6 +166,16 @@ internal static class LyricsPageSmokeTest
             window.Close();
         }
         finally { AppSettingsService.Instance.Current.MinimizeToTrayOnClose = minimizeOnClose; }
+        var testSuffix = ".test." + Guid.NewGuid().ToString("N");
+        using var primary = new SingleInstanceService(testSuffix);
+        using var secondary = new SingleInstanceService(testSuffix);
+        if (!primary.IsPrimary || secondary.IsPrimary)
+            throw new InvalidOperationException("Single instance mutex did not distinguish primary and secondary.");
+        var activation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        primary.StartListening(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread(), () => activation.TrySetResult());
+        await Task.Run(() => secondary.NotifyPrimary(true));
+        await activation.Task.WaitAsync(TimeSpan.FromSeconds(6));
+        Write("PASS single instance activation and simulated taskbar recovery");
         Write("PASS silent startup: independent setting, launch arguments, hidden window, tray restore and settings page");
     }
 

@@ -71,7 +71,8 @@ public sealed partial class MainWindow : Window
         if (AppSettingsService.Instance.Current.MinimizeToTrayOnClose)
         {
             args.Cancel = true;
-            HideToTray();
+            try { HideToTray(); }
+            catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
         }
     }
 

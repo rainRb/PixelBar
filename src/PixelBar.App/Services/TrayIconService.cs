@@ -32,7 +32,7 @@ public sealed class TrayIconService : IDisposable
     private const uint LrLoadFromFile = 0x00000010;
     private const uint LrDefaultSize = 0x00000040;
 
-    private static readonly IntPtr HwndMessage = new(-3);
+    private readonly uint _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
 
     private readonly WindowProcedureDelegate _wndProcDelegate;
     private Action? _showMainWindow;
@@ -42,6 +42,24 @@ public sealed class TrayIconService : IDisposable
     private bool _added;
 
     internal bool IsVisible => _added;
+
+    internal bool TestTaskbarRecovery()
+    {
+        if (!_added || _taskbarCreated == 0) return false;
+        var data = CreateNotifyData();
+        if (!ShellNotifyIcon(NimDelete, ref data)) return false;
+        _ = SendMessageW(_messageWindow, _taskbarCreated, IntPtr.Zero, IntPtr.Zero);
+        return _added;
+    }
+
+    internal bool TestMissingIconRecovery()
+    {
+        if (!_added) return false;
+        var data = CreateNotifyData();
+        if (!ShellNotifyIcon(NimDelete, ref data)) return false;
+        Show();
+        return _added;
+    }
 
     private TrayIconService()
     {
@@ -71,7 +89,13 @@ public sealed class TrayIconService : IDisposable
             return;
         }
 
-        ShellNotifyIcon(NimModify, ref data);
+        if (!ShellNotifyIcon(NimModify, ref data))
+        {
+            _added = false;
+            if (!ShellNotifyIcon(NimAdd, ref data))
+                throw new InvalidOperationException("无法创建通知区域图标。");
+            _added = true;
+        }
     }
 
     public void Hide()
@@ -143,7 +167,7 @@ public sealed class TrayIconService : IDisposable
             0,
             0,
             0,
-            HwndMessage,
+            IntPtr.Zero,
             IntPtr.Zero,
             IntPtr.Zero,
             IntPtr.Zero);
@@ -151,6 +175,20 @@ public sealed class TrayIconService : IDisposable
 
     private IntPtr HandleWindowMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam)
     {
+        if (_taskbarCreated != 0 && message == _taskbarCreated)
+        {
+            if (_added)
+            {
+                _added = false;
+                try { Show(); }
+                catch (Exception error)
+                {
+                    System.Diagnostics.Debug.WriteLine(error);
+                    _showMainWindow?.Invoke();
+                }
+            }
+            return IntPtr.Zero;
+        }
         if (message == WmTrayIcon)
         {
             var mouseMessage = (uint)lParam.ToInt64();
@@ -253,6 +291,9 @@ public sealed class TrayIconService : IDisposable
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern ushort RegisterClassW(ref WndClass lpWndClass);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint RegisterWindowMessageW(string name);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateWindowExW(
