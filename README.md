@@ -318,7 +318,7 @@ python hooks/capture_tempohub.py --spawn
 - **CI**：推送到 `main` 或 PR 时自动 `dotnet build` 并打包 SDK（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）
 - **Release**：本分支从 Actions 手动运行 Release 工作流发布 GitHub Release，附件包含：
   - **`PixelBar.App-v{版本}-setup.exe`** — WinUI 图形客户端安装包（推荐）
-  - **`PixelBar.App-v{版本}-win-x64-portable.exe`** — 便携版单文件 exe
+  - **`PixelBar.App-v{版本}-win-x64-portable.zip`** — 解压后运行 PixelBar.App.exe，请保留原文件名
   - **`pixelbar-v{版本}-win-x64.exe`** — CLI 命令行（单文件）
   - **`PixelBar.Sdk.{版本}.nupkg`** — SDK NuGet 包
 

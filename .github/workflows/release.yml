@@ -86,7 +86,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           $v = "${{ steps.version.outputs.tag }}"
-          Copy-Item publish/app-portable/PixelBar.App.exe "artifacts/PixelBar.App-v$v-win-x64-portable.exe"
+          Compress-Archive -LiteralPath publish/app-portable/PixelBar.App.exe -DestinationPath "artifacts/PixelBar.App-v$v-win-x64-portable.zip"
           Copy-Item publish/cli/pixelbar.exe "artifacts/pixelbar-v$v-win-x64.exe"
           Get-ChildItem artifacts -Filter *.exe | Format-Table Name, @{ N = 'MB'; E = { [math]::Round($_.Length / 1MB, 2) } }
 
@@ -108,5 +108,5 @@ jobs:
           files: |
             artifacts/nupkg/*.nupkg
             artifacts/PixelBar.App-v*-setup.exe
-            artifacts/PixelBar.App-v*-win-x64-portable.exe
+            artifacts/PixelBar.App-v*-win-x64-portable.zip
             artifacts/pixelbar-v*-win-x64.exe

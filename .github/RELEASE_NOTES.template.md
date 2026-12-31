@@ -6,6 +6,6 @@
 - 时钟可以手动校时，也可以在启动时自动跟电脑同步。
 - 增加静默启动。再次打开会唤醒已有窗口，避免两个进程同时推歌词。任务栏重建后会尝试恢复托盘图标。
 
-**Windows 10 / 11 x64** 用户下载 `PixelBar.App-v{VERSION}-setup.exe` 安装即可。想免安装就下 `portable.exe` 结尾的文件。另附命令行工具和 .NET SDK。
+**Windows 10 / 11 x64** 用户下载 `PixelBar.App-v{VERSION}-setup.exe` 安装即可。免安装版请下载 `portable.zip`，解压后运行 `PixelBar.App.exe`，请保留这个文件名。另附命令行工具和 .NET SDK。
 
 更新前请先从托盘退出旧版。用动态歌词时请退出 TempoHub。网易云音乐需要 InfLink-rs，可在「动态歌词」页安装。
