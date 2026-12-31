@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.UI.Dispatching;
 
 namespace PixelBar_App.Services;
 
@@ -40,6 +41,10 @@ public sealed class TrayIconService : IDisposable
     private IntPtr _messageWindow;
     private IntPtr _iconHandle;
     private bool _added;
+    private bool _wantIcon;
+    private DispatcherQueueTimer? _retryTimer;
+    private int _retryCount;
+    private const int MaxRetries = 5;
 
     internal bool IsVisible => _added;
 
@@ -49,7 +54,10 @@ public sealed class TrayIconService : IDisposable
         var data = CreateNotifyData();
         if (!ShellNotifyIcon(NimDelete, ref data)) return false;
         _ = SendMessageW(_messageWindow, _taskbarCreated, IntPtr.Zero, IntPtr.Zero);
-        return _added;
+        if (!_added) return false;
+        // DPI 变化也会发送此消息，这时 Shell 中的原图标可能仍在。
+        _ = SendMessageW(_messageWindow, _taskbarCreated, IntPtr.Zero, IntPtr.Zero);
+        return _added && _retryTimer is null;
     }
 
     internal bool TestMissingIconRecovery()
@@ -75,37 +83,75 @@ public sealed class TrayIconService : IDisposable
 
     public void Show(string? balloonMessage = null)
     {
+        if (_messageWindow == IntPtr.Zero)
+            throw new InvalidOperationException("无法创建通知区域消息窗口。");
+        CancelRetry();
+        _wantIcon = true;
+        if (!TryRegisterIcon(balloonMessage))
+            ScheduleRetry();
+    }
+
+    private bool TryRegisterIcon(string? balloonMessage = null)
+    {
         EnsureIconLoaded();
         var data = CreateNotifyData();
         data.uFlags = NifMessage | NifIcon | NifTip;
         data.hIcon = _iconHandle;
         data.szTip = string.IsNullOrEmpty(balloonMessage) ? "PixelBar" : balloonMessage;
 
-        if (!_added)
+        // 先更新已有图标，只有 Shell 已丢失图标时才添加。
+        _added = ShellNotifyIcon(NimModify, ref data) || ShellNotifyIcon(NimAdd, ref data);
+        return _added;
+    }
+
+    private void ScheduleRetry()
+    {
+        if (!_wantIcon || _retryTimer is not null) return;
+        if (_retryCount >= MaxRetries)
         {
-            if (!ShellNotifyIcon(NimAdd, ref data))
-                throw new InvalidOperationException("无法创建通知区域图标。");
-            _added = true;
+            // Shell 一直不可用时恢复面板，避免后台实例失去入口。
+            Hide();
+            _showMainWindow?.Invoke();
             return;
         }
+        var timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        timer.IsRepeating = false;
+        timer.Interval = TimeSpan.FromMilliseconds(250 << _retryCount++);
+        timer.Tick += OnRetry;
+        _retryTimer = timer;
+        timer.Start();
+    }
 
-        if (!ShellNotifyIcon(NimModify, ref data))
+    private void OnRetry(DispatcherQueueTimer timer, object args)
+    {
+        if (!ReferenceEquals(timer, _retryTimer)) return;
+        timer.Tick -= OnRetry;
+        _retryTimer = null;
+        if (!_wantIcon) return;
+        if (TryRegisterIcon()) CancelRetry();
+        else ScheduleRetry();
+    }
+
+    private void CancelRetry()
+    {
+        if (_retryTimer is { } timer)
         {
-            _added = false;
-            if (!ShellNotifyIcon(NimAdd, ref data))
-                throw new InvalidOperationException("无法创建通知区域图标。");
-            _added = true;
+            _retryTimer = null;
+            timer.Stop();
+            timer.Tick -= OnRetry;
         }
+        _retryCount = 0;
     }
 
     public void Hide()
     {
-        if (!_added)
-            return;
-
+        CancelRetry();
+        var mayHaveIcon = _added || _wantIcon;
+        _wantIcon = false;
+        _added = false;
+        if (!mayHaveIcon || _messageWindow == IntPtr.Zero) return;
         var data = CreateNotifyData();
         ShellNotifyIcon(NimDelete, ref data);
-        _added = false;
     }
 
     public void Dispose()
@@ -177,15 +223,10 @@ public sealed class TrayIconService : IDisposable
     {
         if (_taskbarCreated != 0 && message == _taskbarCreated)
         {
-            if (_added)
+            if (_wantIcon)
             {
-                _added = false;
-                try { Show(); }
-                catch (Exception error)
-                {
-                    System.Diagnostics.Debug.WriteLine(error);
-                    _showMainWindow?.Invoke();
-                }
+                if (TryRegisterIcon()) CancelRetry();
+                else ScheduleRetry();
             }
             return IntPtr.Zero;
         }

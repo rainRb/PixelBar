@@ -131,12 +131,18 @@ internal static class LyricsPageSmokeTest
 
     private static async Task CheckSilentStartupAsync()
     {
-        if (StartupLaunchPolicy.ShouldStartInTray(null, false)
-            || !StartupLaunchPolicy.ShouldStartInTray(null, true)
-            || !StartupLaunchPolicy.ShouldStartInTray("--tray", false)
-            || StartupLaunchPolicy.ShouldStartInTray("--show --tray", true)
-            || StartupLaunchPolicy.ShouldStartInTray("--tray-extra", false))
+        if (StartupLaunchPolicy.ShouldStartInTray([], false)
+            || !StartupLaunchPolicy.ShouldStartInTray([], true)
+            || !StartupLaunchPolicy.ShouldStartInTray(["--tray"], false)
+            || StartupLaunchPolicy.ShouldStartInTray(["--show", "--tray"], true)
+            || StartupLaunchPolicy.ShouldStartInTray(["--tray-extra"], false))
             throw new InvalidOperationException("Silent startup argument policy failed.");
+        var legacy = AppSettingsService.ReadSettings("""{"RunAtStartup":true,"MinimizeToTrayOnClose":true,"LyricsTimingOffsetMs":-500}""");
+        if (!legacy.SilentStartup || legacy.LyricsTimingOffsetMs != -500
+            || AppSettingsService.ReadSettings("""{"RunAtStartup":true,"MinimizeToTrayOnClose":true,"SilentStartup":false}""").SilentStartup
+            || AppSettingsService.ReadSettings("""{"MinimizeToTrayOnClose":true}""").SilentStartup
+            || !AppSettingsService.ReadSettings("""{"SilentStartup":true}""").SilentStartup)
+            throw new InvalidOperationException("Legacy settings or explicit startup preference changed.");
         var saved = JsonSerializer.Deserialize<AppSettings>("""{"SilentStartup":true,"MinimizeToTrayOnClose":false,"RunAtStartup":true}""")!;
         if (!saved.SilentStartup || saved.MinimizeToTrayOnClose
             || !JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(saved))!.SilentStartup
@@ -173,7 +179,9 @@ internal static class LyricsPageSmokeTest
             throw new InvalidOperationException("Single instance mutex did not distinguish primary and secondary.");
         var activation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         primary.StartListening(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread(), () => activation.TrySetResult());
-        await Task.Run(() => secondary.NotifyPrimary(true));
+        await secondary.NotifyPrimaryAsync();
+        if (!activation.Task.IsCompletedSuccessfully)
+            throw new InvalidOperationException("Activation acknowledged before opening the panel.");
         await activation.Task.WaitAsync(TimeSpan.FromSeconds(6));
         Write("PASS single instance activation and simulated taskbar recovery");
         Write("PASS silent startup: independent setting, launch arguments, hidden window, tray restore and settings page");

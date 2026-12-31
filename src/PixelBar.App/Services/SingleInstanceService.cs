@@ -14,8 +14,10 @@ internal sealed class SingleInstanceService : IDisposable
 
     public SingleInstanceService(string? testSuffix = null)
     {
-        var sid = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
-        var session = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+        using var identity = WindowsIdentity.GetCurrent();
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        var sid = identity.User?.Value ?? Environment.UserName;
+        var session = process.SessionId;
         _pipeName = $"PixelBar.Instance.{sid}.{session}{testSuffix}";
         _mutex = new Mutex(false, $"Local\\{_pipeName}", out var created);
         IsPrimary = created;
@@ -29,12 +31,22 @@ internal sealed class SingleInstanceService : IDisposable
             {
                 try
                 {
-                    using var pipe = new NamedPipeServerStream(_pipeName, PipeDirection.In, 1,
+                    using var pipe = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1,
                         PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                     await pipe.WaitForConnectionAsync(_stop.Token).ConfigureAwait(false);
+                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(4));
                     var command = new byte[1];
-                    if (await pipe.ReadAsync(command, _stop.Token).ConfigureAwait(false) == 1 && command[0] == 1)
-                        dispatcher.TryEnqueue(() => show());
+                    if (await pipe.ReadAsync(command, timeout.Token).ConfigureAwait(false) != 1 || command[0] != 1)
+                        continue;
+                    var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    if (!dispatcher.TryEnqueue(() =>
+                    {
+                        try { show(); shown.TrySetResult(); }
+                        catch (Exception error) { shown.TrySetException(error); }
+                    })) continue;
+                    await shown.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
+                    await pipe.WriteAsync(command, timeout.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (_stop.IsCancellationRequested) { break; }
                 catch (Exception error)
@@ -47,13 +59,16 @@ internal sealed class SingleInstanceService : IDisposable
         });
     }
 
-    public void NotifyPrimary(bool show)
+    public async Task NotifyPrimaryAsync()
     {
-        if (!show) return;
-        using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.Out,
-            PipeOptions.CurrentUserOnly);
-        pipe.Connect(4000);
-        pipe.WriteByte(1);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+        using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(timeout.Token).ConfigureAwait(false);
+        await pipe.WriteAsync(new byte[] { 1 }, timeout.Token).ConfigureAwait(false);
+        var ack = new byte[1];
+        if (await pipe.ReadAsync(ack, timeout.Token).ConfigureAwait(false) != 1 || ack[0] != 1)
+            throw new IOException("未收到主窗口的确认。");
     }
 
     public void Dispose()

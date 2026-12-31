@@ -65,6 +65,66 @@ public static class NetEaseDesktopLyricsReader
         return best ?? TryReadViaAutomation(processId, track);
     }
 
+    // 进度可靠但拿不到文档时，只信任网易云明确标识的桌面歌词窗口。
+    // 不遍历主界面或调用 UIA，避免把整页歌词中的第一行误当成当前行。
+    internal static DesktopLyricSnapshot? TryReadExplicitDesktop(string? title, string? artist)
+    {
+        var pids = new HashSet<uint>();
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("cloudmusic"))
+        {
+            using (process)
+                pids.Add((uint)process.Id);
+        }
+        if (pids.Count == 0)
+            return null;
+
+        DesktopLyricSnapshot? result = null;
+        EnumWindows((window, _) =>
+        {
+            GetWindowThreadProcessId(window, out var pid);
+            if (!pids.Contains(pid) || !IsWindowVisible(window))
+                return true;
+
+            var windowClass = ReadClassName(window);
+            if (windowClass.Equals(MainWindowClass, StringComparison.OrdinalIgnoreCase))
+                return true;
+            var caption = ReadWindowText(window).Trim();
+            if (!windowClass.Contains("DesktopLyric", StringComparison.OrdinalIgnoreCase)
+                && !IsDesktopMarker(caption))
+                return true;
+
+            result = ParseExplicitLine(caption, title, artist);
+            if (result is null)
+            {
+                EnumChildWindows(window, (child, unused) =>
+                {
+                    if (IsWindowVisible(child) && ReadClassName(child).Contains("Lyric", StringComparison.OrdinalIgnoreCase))
+                        result = ParseExplicitLine(ReadWindowText(child), title, artist);
+                    return result is null;
+                }, IntPtr.Zero);
+            }
+            return result is null;
+        }, IntPtr.Zero);
+        return result;
+    }
+
+    private static bool IsDesktopMarker(string text) =>
+        text.Equals("桌面歌词", StringComparison.OrdinalIgnoreCase)
+        || text.Equals("网易云音乐桌面歌词", StringComparison.OrdinalIgnoreCase)
+        || text.Equals("Desktop Lyric", StringComparison.OrdinalIgnoreCase)
+        || text.Equals("DesktopLyric", StringComparison.OrdinalIgnoreCase)
+        || text.Equals("DesktopLyrics", StringComparison.OrdinalIgnoreCase);
+
+    private static DesktopLyricSnapshot? ParseExplicitLine(string text, string? title, string? artist)
+    {
+        if (IsDesktopMarker(text.Trim()) || !TryParseDesktopLyricTitle(text, (title, artist), out var line)
+            || !IsUsableLyricLine(line.Line, title, artist)
+            || LyricMatchHelper.LinesEquivalent(line.Line, title)
+            || (!string.IsNullOrWhiteSpace(artist) && !LyricMatchHelper.LinesEquivalent(artist, line.Artist)))
+            return null;
+        return line;
+    }
+
     /// <summary>桌面歌词窗口已打开（标题可能暂时与歌名相同）。</summary>
     public static bool IsDesktopLyricWindowOpen()
     {

@@ -152,6 +152,9 @@ public sealed class LyricsSyncService
         var nextDocumentRetryUtc = DateTime.MinValue;
         var nextDesktopReadUtc = DateTime.MinValue;
         DesktopLyricSnapshot? cachedDesktop = null;
+        var nextFallbackReadUtc = DateTime.MinValue;
+        string? fallbackTrackKey = null;
+        DesktopLyricSnapshot? fallbackLine = null;
         var consumedResyncVersion = Volatile.Read(ref _resyncVersion);
 
         while (!cancellationToken.IsCancellationRequested)
@@ -182,6 +185,12 @@ public sealed class LyricsSyncService
                 }
 
                 var playback = await _monitor.TryGetPlaybackAsync(provider, cancellationToken).ConfigureAwait(false);
+                if (trackKey is null
+                    || provider != LyricsMusicProvider.NetEaseCloudMusic || playback?.HasTrustedTimeline != true)
+                {
+                    fallbackTrackKey = null;
+                    fallbackLine = null;
+                }
                 // InfLink 已提供可靠进度时，不再从整个网易云窗口猜测当前歌词。
                 DesktopLyricSnapshot? desktop;
                 if (provider == LyricsMusicProvider.NetEaseCloudMusic && playback?.HasTrustedTimeline == true)
@@ -224,6 +233,7 @@ public sealed class LyricsSyncService
                 var smtcTitle = NormalizeSmtcField(playback?.Title);
                 var smtcArtist = NormalizeSmtcField(playback?.Artist);
                 var netEaseMainWindow = provider == LyricsMusicProvider.NetEaseCloudMusic
+                    && (smtcTitle is null || smtcArtist is null)
                     ? NetEaseDesktopLyricsReader.TryParseMainWindowTrack()
                     : null;
 
@@ -326,6 +336,27 @@ public sealed class LyricsSyncService
 
                 var title = displayTitle;
                 var artist = displayArtist;
+
+                if (provider == LyricsMusicProvider.NetEaseCloudMusic && playback?.HasTrustedTimeline == true
+                    && document is null)
+                {
+                    if (!string.Equals(fallbackTrackKey, nextTrackKey, StringComparison.Ordinal) || identityChanged)
+                    {
+                        fallbackTrackKey = nextTrackKey;
+                        fallbackLine = null;
+                    }
+                    if (DateTime.UtcNow >= nextFallbackReadUtc)
+                    {
+                        nextFallbackReadUtc = DateTime.UtcNow.AddSeconds(1);
+                        fallbackLine = NetEaseDesktopLyricsReader.TryReadExplicitDesktop(lookupTitle, lookupArtist);
+                    }
+                    desktop = fallbackLine;
+                }
+                else
+                {
+                    fallbackTrackKey = null;
+                    fallbackLine = null;
+                }
 
                 var position = playback?.HasTrustedTimeline == true
                     || provider == LyricsMusicProvider.NetEaseCloudMusic
@@ -706,7 +737,9 @@ public sealed class LyricsSyncService
         var desktopText = desktop is { Line: var desktopLine }
                           && NetEaseDesktopLyricsReader.IsUsableLyricLine(desktopLine)
             ? "已连接"
-            : NetEaseDesktopLyricsReader.IsDesktopLyricWindowOpen()
+            : playback?.HasTrustedTimeline == true
+                ? "未使用"
+                : NetEaseDesktopLyricsReader.IsDesktopLyricWindowOpen()
                 ? "已连接（窗口已开，等待歌词换行）"
                 : "未检测到";
 

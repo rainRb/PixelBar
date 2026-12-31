@@ -37,13 +37,24 @@ public sealed class AppSettingsService
         try
         {
             var json = File.ReadAllText(_settingsPath);
-            Current = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            Current = ReadSettings(json);
         }
         catch
         {
             Current = new AppSettings();
         }
 
+    }
+
+    internal static AppSettings ReadSettings(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var settings = doc.RootElement.Deserialize<AppSettings>() ?? new AppSettings();
+        // 旧版只有这两个开关同时开启时才会注册 --tray。
+        if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+            !doc.RootElement.TryGetProperty(nameof(AppSettings.SilentStartup), out _))
+            settings.SilentStartup = settings.RunAtStartup && settings.MinimizeToTrayOnClose;
+        return settings;
     }
 
     public void Save(AppSettings settings)

@@ -33,15 +33,20 @@ public partial class App : Application
             return;
         }
 
+        var launchArgs = Environment.GetCommandLineArgs()[1..];
         _singleInstance = new SingleInstanceService();
         if (!_singleInstance.IsPrimary)
         {
             try
             {
-                var silentLaunch = StartupLaunchPolicy.ShouldStartInTray(args.Arguments, false);
-                _singleInstance.NotifyPrimary(!silentLaunch);
+                if (!StartupLaunchPolicy.ShouldStartInTray(launchArgs, false))
+                    _singleInstance.NotifyPrimaryAsync().GetAwaiter().GetResult();
             }
-            catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
+            catch (Exception error)
+            {
+                System.Diagnostics.Debug.WriteLine(error);
+                MessageBoxW(IntPtr.Zero, "PixelBar 已在运行，但未能唤醒面板。请稍后重试，或双击托盘图标。", "PixelBar", 0x30);
+            }
             _singleInstance.Dispose();
             _singleInstance = null;
             Exit();
@@ -49,7 +54,7 @@ public partial class App : Application
         }
 
         var settings = AppSettingsService.Instance.Current;
-        var startInTray = StartupLaunchPolicy.ShouldStartInTray(args.Arguments, settings.SilentStartup);
+        var startInTray = StartupLaunchPolicy.ShouldStartInTray(launchArgs, settings.SilentStartup);
         if (settings.RunAtStartup)
         {
             try { StartupRegistrationService.Apply(settings); }
@@ -76,6 +81,9 @@ public partial class App : Application
 
         LyricsSyncService.Instance.ApplySettings();
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int MessageBoxW(IntPtr owner, string message, string title, uint type);
 
     private static async Task FinishResourceProbeAsync()
     {
