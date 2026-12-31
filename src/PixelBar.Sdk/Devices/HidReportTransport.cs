@@ -34,7 +34,7 @@ internal static class WinHidNative
     private const uint OpenExisting = 3;
     private const uint FileAttributeNormal = 0x0000_0080;
 
-    public static SafeFileHandle OpenDevice(string path)
+    public static SafeFileHandle OpenDevice(string path, bool asynchronous = false)
     {
         var handle = CreateFileW(
             path,
@@ -42,7 +42,7 @@ internal static class WinHidNative
             FileShareRead | FileShareWrite,
             IntPtr.Zero,
             OpenExisting,
-            FileAttributeNormal,
+            FileAttributeNormal | (asynchronous ? 0x40000000u : 0u),
             IntPtr.Zero);
 
         if (handle.IsInvalid)

@@ -65,8 +65,12 @@ public sealed class PixelBarClient(string? devicePath = null)
     /// <summary>同步音响时间，默认使用电脑当前本地时间，返回实际发送的时间。</summary>
     public DateTimeOffset SyncTime(DateTimeOffset? localTime = null)
     {
+        var path = DevicePath ?? PixelBarDiscovery.FindPrimary()?.DevicePath
+            ?? throw new InvalidOperationException("未找到 PixelBar 设备。");
+        if (PixelBarUsbIds.IsA106(path))
+            return LegacyClockSync.SyncAsync(path, localTime).GetAwaiter().GetResult();
         var time = localTime ?? DateTimeOffset.Now;
-        HidReportTransport.Send(ClockSyncReportEncoder.Encode(time), DevicePath);
+        HidReportTransport.Send(ClockSyncReportEncoder.Encode(time), path);
         return time;
     }
 

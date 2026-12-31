@@ -8,6 +8,10 @@ public static class PixelBarUsbIds
     public const ushort UsagePage = 0xFF24;
     public const ushort UsagePage2026 = 0xFF14;
     public const string FriendlyNameHint = "花再 Halo PixelBar";
+
+    public static bool IsA106(string? path) =>
+        path?.Contains("vid_2d99", StringComparison.OrdinalIgnoreCase) == true &&
+        path.Contains("pid_a106", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed record HidEndpoint(

@@ -27,6 +27,8 @@
                 <Border Style="{StaticResource SectionCardStyle}">
                     <StackPanel Spacing="16">
                         <TextBlock Style="{StaticResource SectionLabelStyle}" Text="时间同步" />
+                        <TextBlock x:Name="LegacyClockHint" Visibility="Collapsed" TextWrapping="Wrap"
+                                   Text="A106 默认关闭自动校时。手动同步或开启后，会先检查音响支持的校时格式。" />
                         <TextBlock
                             Text="将电脑当前的本地日期和时间同步到音响。"
                             TextWrapping="Wrap"

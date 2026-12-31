@@ -74,6 +74,8 @@
                 <Border Style="{StaticResource SectionCardStyle}">
                     <StackPanel Spacing="16">
                         <TextBlock Style="{StaticResource SectionLabelStyle}" Text="歌词切换动画" />
+                        <TextBlock x:Name="LegacyLyricHint" Visibility="Collapsed" TextWrapping="Wrap"
+                                   Text="A106 默认使用原版文字显示。可手动试用动画，若显示异常请选择「关闭动画」。" />
                         <TextBlock
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Text="每次换行时，歌词在音响像素屏上进入、退出。选择一组动画，可直接试播。"

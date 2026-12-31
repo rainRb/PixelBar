@@ -127,6 +127,8 @@ public sealed class LyricsSyncService
                 foreach (var line in new[] { "歌词动画预览", "下一句缓缓入场", "让音乐动起来" })
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (client.DevicePath != PixelBarService.Instance.SelectedDevicePath)
+                        throw new InvalidOperationException("已切换设备，请重新试播。");
                     LyricsDisplayFormatter.Show(client, line, false, animation: animation);
                     await Task.Delay(1600, cancellationToken).ConfigureAwait(false);
                 }
@@ -149,6 +151,7 @@ public sealed class LyricsSyncService
         LrcDocument? document = null;
         LyricSource documentSource = LyricSource.None;
         string? lastSentLine = null;
+        string? lastSentPath = null;
         var nextDocumentRetryUtc = DateTime.MinValue;
         var nextDesktopReadUtc = DateTime.MinValue;
         DesktopLyricSnapshot? cachedDesktop = null;
@@ -378,12 +381,11 @@ public sealed class LyricsSyncService
                 var scrollDirection = settings.LyricsScrollRightToLeft
                     ? PixelBar.Sdk.Protocol.TextScrollDirection.RightToLeft
                     : PixelBar.Sdk.Protocol.TextScrollDirection.LeftToRight;
-                var animation = Enum.IsDefined(settings.LyricsAnimation)
-                    ? settings.LyricsAnimation
-                    : PixelBar.Sdk.Protocol.LyricAnimation.BottomToTop;
+                var devicePath = PixelBarService.Instance.SelectedDevicePath;
+                var animation = settings.AnimationFor(devicePath);
                 var displaySignature = $"{nextTrackKey}|{displayText}|{settings.LyricsScrollLongLines}|{(int)scrollDirection}|{(int)animation}|{Volatile.Read(ref _displayVersion)}";
 
-                if (!string.Equals(lastSentLine, displaySignature, StringComparison.Ordinal))
+                if (lastSentPath != devicePath || !string.Equals(lastSentLine, displaySignature, StringComparison.Ordinal))
                 {
                     if (PixelBarService.Instance.HasSelectedDevice)
                     {
@@ -392,10 +394,11 @@ public sealed class LyricsSyncService
                             await _displayGate.WaitAsync(cancellationToken).ConfigureAwait(false);
                             try
                             {
-                                if (Volatile.Read(ref _previewActive) != 0)
+                                if (Volatile.Read(ref _previewActive) != 0 || devicePath is null
+                                    || devicePath != PixelBarService.Instance.SelectedDevicePath)
                                     continue;
 
-                                var client = PixelBarService.Instance.CreateClient();
+                                var client = new PixelBar.Sdk.PixelBarClient(devicePath);
                                 LyricsDisplayFormatter.Show(
                                     client,
                                     displayText,
@@ -403,6 +406,7 @@ public sealed class LyricsSyncService
                                     scrollDirection,
                                     animation);
                                 lastSentLine = displaySignature;
+                                lastSentPath = devicePath;
                             }
                             finally
                             {

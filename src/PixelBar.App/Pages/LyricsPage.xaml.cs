@@ -27,11 +27,13 @@ public sealed partial class LyricsPage : Page
         _loaded = true;
         var settings = AppSettingsService.Instance.Current;
         _suppressSave = true;
+        LegacyLyricHint.Visibility = PixelBar.Sdk.Devices.PixelBarUsbIds.IsA106(PixelBarService.Instance.SelectedDevicePath)
+            ? Visibility.Visible : Visibility.Collapsed;
         EnableSwitch.IsOn = settings.LyricsEnabled;
         ScrollSwitch.IsOn = settings.LyricsScrollLongLines;
         TimingOffsetBox.Value = settings.LyricsTimingOffsetMs;
         SelectScrollDirection(settings.LyricsScrollRightToLeft);
-        SelectAnimation(settings.LyricsAnimation);
+        SelectAnimation(settings.AnimationFor(PixelBarService.Instance.SelectedDevicePath));
         SelectProvider(settings.LyricsProvider);
         UpdateScrollDirectionPanelVisibility();
         UpdateAnimationUi();
@@ -159,7 +161,7 @@ public sealed partial class LyricsPage : Page
                 return (LyricAnimation)value;
         }
 
-        return LyricAnimation.BottomToTop;
+        return AppSettingsService.Instance.Current.AnimationFor(PixelBarService.Instance.SelectedDevicePath);
     }
 
     private void UpdateAnimationUi()

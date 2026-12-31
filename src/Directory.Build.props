@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Version>0.0.4.1</Version>
     <!-- 保留上游四段程序集版本，最后一段为本分支的发布序号。 -->
-    <ForkRevision>2</ForkRevision>
+    <ForkRevision>3</ForkRevision>
     <ForkVersion>$(Version).$(ForkRevision)</ForkVersion>
     <InformationalVersion>$(ForkVersion)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

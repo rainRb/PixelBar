@@ -40,7 +40,9 @@ public sealed partial class ClockPage : Page
 
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
-        AutoSyncClockSwitch.IsOn = AppSettingsService.Instance.Current.AutoSyncClockOnStartup;
+        LegacyClockHint.Visibility = PixelBar.Sdk.Devices.PixelBarUsbIds.IsA106(PixelBarService.Instance.SelectedDevicePath)
+            ? Visibility.Visible : Visibility.Collapsed;
+        AutoSyncClockSwitch.IsOn = AppSettingsService.Instance.Current.AutoSyncFor(PixelBarService.Instance.SelectedDevicePath);
         _loaded = true;
         ClockTimeSyncService.Instance.StatusChanged += OnSyncStatusChanged;
         RefreshSyncStatus();

@@ -25,7 +25,9 @@ public static class LyricsDisplayFormatter
             return;
         }
 
-        client.DisableLyricAnimation();
+        // A106 的普通文字只走原有布局包和文字包，不发送歌词叠层配置。
+        if (!PixelBar.Sdk.Devices.PixelBarUsbIds.IsA106(client.DevicePath))
+            client.DisableLyricAnimation();
 
         var utf8Length = Encoding.UTF8.GetByteCount(text);
         if (utf8Length > TextReportEncoder.MaxUtf8Bytes)

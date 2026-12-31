@@ -4,7 +4,7 @@ namespace PixelBar_App.Services;
 public sealed class ClockTimeSyncService
 {
     public static ClockTimeSyncService Instance { get; } = new(
-        () => AppSettingsService.Instance.Current.AutoSyncClockOnStartup,
+        () => AppSettingsService.Instance.Current.AutoSyncFor(PixelBarService.Instance.SelectedDevicePath),
         () => PixelBarService.Instance.SelectedDevicePath,
         path => new PixelBar.Sdk.PixelBarClient(path).SyncTime());
 
@@ -13,7 +13,7 @@ public sealed class ClockTimeSyncService
     private readonly Func<string, DateTimeOffset> _send;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
     private bool _initialized;
-    private bool _startupSynchronized;
+    private readonly Dictionary<string, DateTimeOffset> _synchronized = new(StringComparer.OrdinalIgnoreCase);
 
     internal ClockTimeSyncService(Func<bool> autoEnabled, Func<string?> devicePath, Func<string, DateTimeOffset> send)
     {
@@ -24,7 +24,8 @@ public sealed class ClockTimeSyncService
 
     public event EventHandler? StatusChanged;
     public bool IsSyncing { get; private set; }
-    public DateTimeOffset? LastSynchronizedAt { get; private set; }
+    public DateTimeOffset? LastSynchronizedAt =>
+        _devicePath() is { } path && _synchronized.TryGetValue(path, out var time) ? time : null;
     public string? ErrorMessage { get; private set; }
 
     public void Initialize()
@@ -49,7 +50,11 @@ public sealed class ClockTimeSyncService
         _ = TryStartupSyncAsync();
     }
 
-    private void OnDeviceSelectionChanged(object? sender, EventArgs args) => _ = TryStartupSyncAsync();
+    private void OnDeviceSelectionChanged(object? sender, EventArgs args)
+    {
+        ErrorMessage = null;
+        _ = TryStartupSyncAsync();
+    }
 
     public async Task TryStartupSyncAsync()
     {
@@ -57,7 +62,7 @@ public sealed class ClockTimeSyncService
         try
         {
             var path = _devicePath();
-            if (!_autoEnabled() || _startupSynchronized || string.IsNullOrEmpty(path))
+            if (!_autoEnabled() || string.IsNullOrEmpty(path) || _synchronized.ContainsKey(path))
                 return;
             await SendAsync(path);
         }
@@ -94,12 +99,13 @@ public sealed class ClockTimeSyncService
         StatusChanged?.Invoke(this, EventArgs.Empty);
         try
         {
-            LastSynchronizedAt = await Task.Run(() => _send(path));
-            _startupSynchronized = true;
+            _synchronized[path] = await Task.Run(() => _send(path));
         }
-        catch
+        catch (Exception error)
         {
-            ErrorMessage = "同步失败，请检查 USB 连接，或退出 TempoHub 后重试。";
+            if (path == _devicePath())
+                ErrorMessage = error is NotSupportedException or TimeoutException
+                    ? error.Message : "同步失败，请检查 USB 连接，或退出 TempoHub 后重试。";
             throw;
         }
         finally

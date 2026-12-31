@@ -1,6 +1,7 @@
 using System.Text.Json;
 using PixelBar_App.Services.Lyrics;
 using PixelBar.Sdk.Protocol;
+using PixelBar.Sdk.Devices;
 
 namespace PixelBar_App.Services;
 
@@ -73,7 +74,10 @@ public sealed class AppSettingsService
 
     public void UpdateAutoSyncClockOnStartup(bool enabled)
     {
-        Current.AutoSyncClockOnStartup = enabled;
+        if (PixelBarUsbIds.IsA106(PixelBarService.Instance.SelectedDevicePath))
+            Current.A106AutoSyncClockOnStartup = enabled;
+        else
+            Current.AutoSyncClockOnStartup = enabled;
         Save(Current);
     }
 
@@ -117,7 +121,10 @@ public sealed class AppSettingsService
         Current.LyricsScrollLongLines = scrollLongLines;
         Current.LyricsTimingOffsetMs = timingOffsetMs;
         Current.LyricsScrollRightToLeft = scrollRightToLeft;
-        Current.LyricsAnimation = Enum.IsDefined(animation) ? animation : LyricAnimation.BottomToTop;
+        if (PixelBarUsbIds.IsA106(PixelBarService.Instance.SelectedDevicePath))
+            Current.A106LyricsAnimation = Enum.IsDefined(animation) ? animation : LyricAnimation.None;
+        else
+            Current.LyricsAnimation = Enum.IsDefined(animation) ? animation : LyricAnimation.BottomToTop;
         Current.LyricsProvider = provider;
         Current.QqMusicLyricDirectory = string.IsNullOrWhiteSpace(qqLyricDirectory) ? null : qqLyricDirectory.Trim();
         Current.NetEaseLyricDirectory = string.IsNullOrWhiteSpace(netEaseLyricDirectory) ? null : netEaseLyricDirectory.Trim();

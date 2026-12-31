@@ -69,6 +69,31 @@ internal static class ClockSyncSmokeTest
         Check(settings.AutoSyncClockOnStartup && settings.LyricsEnabled && settings.LyricsTimingOffsetMs == -1900, "existing preferences are preserved and startup sync defaults on");
         settings.AutoSyncClockOnStartup = false;
         Check(!JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!.AutoSyncClockOnStartup, "disabled switch persists");
+        const string a106 = "HID#VID_2D99&PID_A106&MI_04&Col02";
+        const string a160 = "hid#vid_2d99&pid_a160&mi_04&col02";
+        var shared = AppSettingsService.ReadSettings("""{"AutoSyncClockOnStartup":true,"LyricsAnimation":3,"LyricsScrollLongLines":true}""");
+        Check(!shared.AutoSyncFor(a106) && shared.AnimationFor(a106) == LyricAnimation.None, "A106 defaults isolate the legacy text channel");
+        Check(shared.AutoSyncFor(a160) && (int)shared.AnimationFor(a160) == 3, "A160 keeps saved choices");
+        shared.A106LyricsAnimation = LyricAnimation.ExpandAndShrink;
+        shared.A106AutoSyncClockOnStartup = true;
+        shared.AutoSyncClockOnStartup = false;
+        shared.LyricsAnimation = LyricAnimation.None;
+        shared = AppSettingsService.ReadSettings(JsonSerializer.Serialize(shared));
+        Check(shared.AutoSyncFor(a106) && shared.AnimationFor(a106) == LyricAnimation.ExpandAndShrink, "A106 opt-in persists");
+        Check(!shared.AutoSyncFor(a160) && shared.AnimationFor(a160) == LyricAnimation.None, "A160 opt-out persists");
+        var flags = Convert.FromHexString("0000010501010100000001010A0E0A00312000830030000000A008");
+        Check(ClockSyncReportEncoder.EncodeForCapabilities(afternoon, flags).SequenceEqual(fixture), "A160 D8 fixture selects original B26 layout");
+        flags[21] |= 1;
+        var b21 = ClockSyncReportEncoder.EncodeForCapabilities(afternoon, flags);
+        Check(b21[5] == 5 && b21.AsSpan(6, 5).SequenceEqual(Convert.FromHexString("0C22380001")), "B21 time only");
+        flags[20] |= 0x20;
+        var b20 = ClockSyncReportEncoder.EncodeForCapabilities(afternoon, flags);
+        Check(b20[5] == 4 && System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(b20.AsSpan(6)) == afternoon.ToUnixTimeSeconds(), "B20 timestamp");
+        foreach (var unknown in new[] { Array.Empty<byte>(), new byte[27] })
+        {
+            try { ClockSyncReportEncoder.EncodeForCapabilities(afternoon, unknown); throw new InvalidOperationException("Unexpected clock format"); }
+            catch (NotSupportedException) { checks++; }
+        }
         LyricsPageSmokeTest.Write($"PASS {checks} clock sync checks: packets, local time, startup once, off, manual and failure retry");
     }
 }
