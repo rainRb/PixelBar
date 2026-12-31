@@ -1,5 +1,7 @@
 # 花再 Halo PixelBar 自定义控制
 
+这是 [rainRb 的自用修改版](https://github.com/rainRb/PixelBar/releases)，基于 [traceless929/PixelBar v0.0.4.1](https://github.com/traceless929/PixelBar/releases/tag/v0.0.4.1)。末尾的 `.1` 是这个 fork 的发布序号。新增 2026 款 A160 识别、歌词动画、时钟校时和静默启动，修复了重复运行时两份歌词同时推送的问题。
+
 [![CI](https://github.com/traceless929/PixelBar/actions/workflows/ci.yml/badge.svg)](https://github.com/traceless929/PixelBar/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -314,7 +316,7 @@ python hooks/capture_tempohub.py --spawn
 ## 发布与 CI
 
 - **CI**：推送到 `main` 或 PR 时自动 `dotnet build` 并打包 SDK（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）
-- **Release**：推送标签 `v*.*.*` 时发布 GitHub Release，附件包含：
+- **Release**：本分支从 Actions 手动运行 Release 工作流发布 GitHub Release，附件包含：
   - **`PixelBar.App-v{版本}-setup.exe`** — WinUI 图形客户端安装包（推荐）
   - **`PixelBar.App-v{版本}-win-x64-portable.exe`** — 便携版单文件 exe
   - **`pixelbar-v{版本}-win-x64.exe`** — CLI 命令行（单文件）
@@ -322,10 +324,7 @@ python hooks/capture_tempohub.py --spawn
 
   详见 [`.github/workflows/release.yml`](.github/workflows/release.yml)
 
-```bash
-git tag v0.0.3
-git push origin v0.0.3
-```
+在 `src/Directory.Build.props` 中保留原项目版本，递增 `ForkRevision`。例如本版显示为 `0.0.4.1.1`，对应的 NuGet 包版本为 `0.0.4.1-rainrb.1`。
 
 普通用户推荐下载 **setup.exe** 安装；便携版若被 SmartScreen 拦截，请右键「属性 → 解除锁定」。本地构建安装包：`./scripts/build-installer.ps1`（需 [Inno Setup 6](https://jrsoftware.org/isdl.php)）。
 

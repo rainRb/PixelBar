@@ -1,34 +1,11 @@
-花再 **Halo PixelBar** 第三方控制工具。适用于 Windows 10/11 x64，USB 连接设备（VID/PID `0x2D99` / `0xA106`）。
+这是我在 [PixelBar v0.0.4.1](https://github.com/traceless929/PixelBar/releases/tag/v0.0.4.1) 上改的自用版。我的音响是 2026 款 A160，最开始是因为原版搜不到设备才动手改的，后来又补了几个平时会用到的功能。
 
-## 我该下载哪个？
+- 支持识别 A160，保留对 A106 的支持。手头只有 A160，A106 没有实机测试。
+- 歌词换行可以选 5 组动画，也能在音响上直接试播。关掉动画后可以继续用静态显示或长句滚动。
+- 修了网易云部分歌曲只显示歌名、歌词卡在第一句的问题，也减少了后台同步时的资源占用。
+- 时钟可以手动校时，也可以在启动时自动跟电脑同步。
+- 增加静默启动。再次打开会唤醒已有窗口，避免两个进程同时推歌词。任务栏重建后会尝试恢复托盘图标。
 
-| 文件 | 适合谁 | 说明 |
-|------|--------|------|
-| **PixelBar.App-v{VERSION}-setup.exe** | 普通用户（推荐） | 标准安装包：含系统环境检测与安装引导，写入开始菜单，支持卸载。 |
-| **PixelBar.App-v{VERSION}-win-x64-portable.exe** | 免安装 / 高级用户 | 单文件便携版，下载后双击运行；若被 SmartScreen 拦截，请右键「属性 → 解除锁定」。 |
-| **pixelbar-v{VERSION}-win-x64.exe** | 命令行 / 脚本用户 | CLI 工具，例如 `pixelbar text "你好"`、`pixelbar screen-color "#0077EE"`。 |
-| **PixelBar.Sdk.{VERSION}.nupkg** | 开发者 | .NET SDK NuGet 包。可在 [GitHub Packages](https://github.com/traceless929/PixelBar/packages) 安装，或从此 Release 直接下载。 |
-| **Source code (zip / tar.gz)** | 开发者 / 研究者 | GitHub 自动附带的对应标签源码归档，用于自行编译或阅读实现。 |
+**Windows 10 / 11 x64** 用户下载 `PixelBar.App-v{VERSION}-setup.exe` 安装即可。想免安装就下 `portable.exe` 结尾的文件。另附命令行工具和 .NET SDK。
 
-## v{VERSION} 亮点
-
-- **修复切歌后歌词错歌**（网易云 + QQ 音乐）：InfLink 歌曲 ID 优先、SMTC 变化检测、QQ 桌面歌词反查
-- 含 v0.0.4 全部能力：网易云/QQ 动态歌词、InfLink 一键安装、深色 UI
-- 含标准安装包、便携版、CLI 与 SDK
-
-详细说明：
-- [Wiki · QQ 音乐动态歌词](https://github.com/traceless929/PixelBar/wiki/Lyrics-QQMusic)
-- [Wiki · 网易云音乐动态歌词](https://github.com/traceless929/PixelBar/wiki/Lyrics-NetEase)
-
-## 使用提示
-
-- 使用前请用 USB 连接 PixelBar，并在应用 **设置** 中选择设备。
-- 动态歌词请先**关闭 EDIFIER TempoHub**。
-- 网易云须安装 InfLink-rs 并重启客户端；QQ 音乐需本地 qrc 缓存。
-- 完整功能与固件升级仍请优先使用官方 TempoHub / Connect。
-
-## 变更记录
-
-https://github.com/traceless929/PixelBar/blob/main/CHANGELOG.md#0041---2026-07-06
-
-完整提交：https://github.com/traceless929/PixelBar/commits/v{VERSION}
+更新前请先从托盘退出旧版。用动态歌词时请退出 TempoHub。网易云音乐需要 InfLink-rs，可在「动态歌词」页安装。

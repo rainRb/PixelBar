@@ -1,14 +1,10 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*.*.*"
   workflow_dispatch:
 
 permissions:
   contents: write
-  packages: write
 
 jobs:
   release:
@@ -24,15 +20,11 @@ jobs:
 
       - name: Resolve version
         id: version
-        shell: bash
+        shell: pwsh
         run: |
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
-            TAG="${GITHUB_REF_NAME#v}"
-          else
-            TAG=$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' src/Directory.Build.props | head -1)
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Version=$TAG"
+          $v = dotnet msbuild src/PixelBar.App/PixelBar.App.csproj -getProperty:ForkVersion -nologo
+          if ($LASTEXITCODE -ne 0 -or !$v) { throw "Missing fork version" }
+          "tag=$v" >> $env:GITHUB_OUTPUT
 
       - name: Restore
         run: |
@@ -40,27 +32,15 @@ jobs:
           dotnet restore PixelBar.slnx
 
       - name: Build
-        run: dotnet build PixelBar.slnx -c Release --no-restore -p:Version=${{ steps.version.outputs.tag }}
+        run: dotnet build PixelBar.slnx -c Release --no-restore
 
       - name: Pack SDK
-        run: dotnet pack src/PixelBar.Sdk/PixelBar.Sdk.csproj -c Release --no-build -o artifacts/nupkg -p:Version=${{ steps.version.outputs.tag }}
-
-      - name: Publish SDK to GitHub Packages
-        shell: pwsh
-        run: |
-          $source = "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
-          Get-ChildItem artifacts/nupkg/*.nupkg | ForEach-Object {
-            dotnet nuget push $_.FullName `
-              --source $source `
-              --api-key "${{ secrets.GITHUB_TOKEN }}" `
-              --skip-duplicate
-          }
+        run: dotnet pack src/PixelBar.Sdk/PixelBar.Sdk.csproj -c Release --no-build -o artifacts/nupkg
 
       - name: Publish PixelBar.App (folder, for installer)
         run: >
           dotnet publish src/PixelBar.App/PixelBar.App.csproj
           -c Release -r win-x64 --self-contained
-          -p:Version=${{ steps.version.outputs.tag }}
           -p:PublishSingleFile=false
           -p:PublishTrimmed=false
           -p:EnableMsixTooling=true
@@ -72,7 +52,6 @@ jobs:
         run: >
           dotnet publish src/PixelBar.App/PixelBar.App.csproj
           -c Release -r win-x64 --self-contained
-          -p:Version=${{ steps.version.outputs.tag }}
           -p:PublishSingleFile=true
           -p:PublishTrimmed=false
           -p:IncludeNativeLibrariesForSelfExtract=true
@@ -86,7 +65,6 @@ jobs:
         run: >
           dotnet publish src/PixelBar.Cli/PixelBar.Cli.csproj
           -c Release -r win-x64 --self-contained
-          -p:Version=${{ steps.version.outputs.tag }}
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:DebugType=None
@@ -123,6 +101,9 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
           body_path: artifacts/RELEASE_NOTES.md
           files: |
             artifacts/nupkg/*.nupkg

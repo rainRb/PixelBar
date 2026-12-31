@@ -11,7 +11,7 @@
 
 #define MyAppName "PixelBar"
 #define MyAppPublisher "PixelBar Contributors"
-#define MyAppURL "https://github.com/traceless929/PixelBar"
+#define MyAppURL "https://github.com/rainRb/PixelBar"
 #define MyAppExeName "PixelBar.App.exe"
 
 [Setup]
@@ -21,7 +21,7 @@ AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
-AppSupportURL={#MyAppURL}/issues
+AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}/releases
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
@@ -96,10 +96,10 @@ begin
   GuideMemo.ReadOnly := True;
   GuideMemo.ScrollBars := ssVertical;
   GuideMemo.Text :=
-    '1. 用 USB 连接 Halo PixelBar（VID/PID 0x2D99 / 0xA106）。' + #13#10 +
+    '1. 用 USB 连接 Halo PixelBar（VID 0x2D99，PID 0xA106 或 0xA160）。' + #13#10 +
     '2. 若已安装 EDIFIER TempoHub，请先关闭 TempoHub，避免 HID 冲突。' + #13#10 +
     '3. 打开 PixelBar，在「设置」中刷新并选择设备，侧栏应显示「已连接」。' + #13#10 +
-    '4. 使用 QQ 音乐动态歌词：播放歌曲后，在「动态歌词」页开启推送。' + #13#10 + #13#10 +
+    '4. 在「动态歌词」中选择播放器并开启推送。网易云音乐需安装 InfLink-rs。' + #13#10 + #13#10 +
     '说明：本程序为第三方工具，固件升级等完整功能请使用官方 TempoHub / Connect。' + #13#10 +
     '文档：https://github.com/traceless929/PixelBar/wiki';
 end;

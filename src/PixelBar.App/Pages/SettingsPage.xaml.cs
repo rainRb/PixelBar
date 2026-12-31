@@ -153,7 +153,11 @@ public sealed partial class SettingsPage : Page
 
     private static string GetAppVersion()
     {
-        var version = Assembly.GetExecutingAssembly().GetName().Version;
+        var assembly = Assembly.GetExecutingAssembly();
+        var displayVersion = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(displayVersion))
+            return displayVersion.Split('+')[0];
+        var version = assembly.GetName().Version;
         return version is null ? "1.0.0" : version.ToString(version.Revision > 0 ? 4 : 3);
     }
 }

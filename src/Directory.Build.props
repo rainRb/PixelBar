@@ -1,12 +1,18 @@
 <Project>
   <PropertyGroup>
     <Version>0.0.4.1</Version>
+    <!-- 保留上游四段程序集版本，最后一段为本分支的发布序号。 -->
+    <ForkRevision>1</ForkRevision>
+    <ForkVersion>$(Version).$(ForkRevision)</ForkVersion>
+    <InformationalVersion>$(ForkVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <PackageVersion>$(Version)-rainrb.$(ForkRevision)</PackageVersion>
     <Authors>traceless929</Authors>
     <Company>PixelBar</Company>
     <Copyright>Copyright © PixelBar Contributors</Copyright>
-    <RepositoryUrl>https://github.com/traceless929/PixelBar</RepositoryUrl>
+    <RepositoryUrl>https://github.com/rainRb/PixelBar</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://github.com/traceless929/PixelBar</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/rainRb/PixelBar</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
