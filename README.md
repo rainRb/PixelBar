@@ -1,6 +1,6 @@
 # 花再 Halo PixelBar 自定义控制
 
-这是 [rainRb 的自用修改版](https://github.com/rainRb/PixelBar/releases)，基于 [traceless929/PixelBar v0.0.4.1](https://github.com/traceless929/PixelBar/releases/tag/v0.0.4.1)。末尾的 `.1` 是这个 fork 的发布序号。新增 2026 款 A160 识别、歌词动画、时钟校时和静默启动，修复了重复运行时两份歌词同时推送的问题。
+这是 [rainRb 的自用修改版](https://github.com/rainRb/PixelBar/releases)，基于 [traceless929/PixelBar v0.0.4.1](https://github.com/traceless929/PixelBar/releases/tag/v0.0.4.1)。末尾的数字 是这个 fork 的发布序号。新增 2026 款 A160 识别、歌词动画、时钟校时和静默启动，修复了重复运行时两份歌词同时推送的问题。
 
 [![CI](https://github.com/traceless929/PixelBar/actions/workflows/ci.yml/badge.svg)](https://github.com/traceless929/PixelBar/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -104,7 +104,7 @@ client.ShowSpectrum(1);
 # 开发运行
 dotnet run --project src/PixelBar.Cli -- text "你好世界"
 
-# 发布单文件 exe（与 Release 相同）
+# 发布命令行单文件 exe
 dotnet publish src/PixelBar.Cli/PixelBar.Cli.csproj -c Release -r win-x64 --self-contained `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:DebugType=None -p:DebugSymbols=false -o publish/cli
@@ -316,30 +316,9 @@ python hooks/capture_tempohub.py --spawn
 ## 发布与 CI
 
 - **CI**：推送到 `main` 或 PR 时自动 `dotnet build` 并打包 SDK（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）
-- **Release**：本分支从 Actions 手动运行 Release 工作流发布 GitHub Release，附件包含：
-  - **`PixelBar.App-v{版本}-setup.exe`** — WinUI 图形客户端安装包（推荐）
-  - **`PixelBar.App-v{版本}-win-x64-portable.zip`** — 解压后运行 PixelBar.App.exe，请保留原文件名
-  - **`pixelbar-v{版本}-win-x64.exe`** — CLI 命令行（单文件）
-  - **`PixelBar.Sdk.{版本}.nupkg`** — SDK NuGet 包
-
-  详见 [`.github/workflows/release.yml`](.github/workflows/release.yml)
-
-在 `src/Directory.Build.props` 中保留原项目版本，递增 `ForkRevision`。例如本版显示为 `0.0.4.1.1`，对应的 NuGet 包版本为 `0.0.4.1-rainrb.1`。
-
-普通用户推荐下载 **setup.exe** 安装；便携版若被 SmartScreen 拦截，请右键「属性 → 解除锁定」。本地构建安装包：`./scripts/build-installer.ps1`（需 [Inno Setup 6](https://jrsoftware.org/isdl.php)）。
-
-本地打便携版 exe（与 CI 相同参数）：
-
-```powershell
-dotnet publish src/PixelBar.App/PixelBar.App.csproj -c Release -r win-x64 --self-contained `
-  -p:PublishSingleFile=true -p:PublishTrimmed=false `
-  -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true `
-  -p:EnableMsixTooling=true -p:DebugType=None -p:DebugSymbols=false -o publish/app-portable
-
-dotnet publish src/PixelBar.Cli/PixelBar.Cli.csproj -c Release -r win-x64 --self-contained `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:DebugType=None -p:DebugSymbols=false -o publish/cli
-```
+- **Release** 提供两个 Windows x64 压缩包。内置运行时版（`self-contained`）无需另装 .NET，共享运行时版（`shared-runtime`）需要 [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)。完整解压后运行 `PixelBar.App.exe`。
+- 本地打包请用 PowerShell 7 运行 `./scripts/publish-desktop.ps1`，输出在 `artifacts/desktop`。版本由 `src/Directory.Build.props` 中的上游版本及 `ForkRevision` 组成。
+- 仍可单独运行 `./scripts/build-installer.ps1` 构建安装器，需要 Inno Setup 6。
 
 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 

@@ -36,7 +36,10 @@ python analysis/generate_app_icons.py
 # 开发模式
 dotnet run --project src/PixelBar.App
 
-# 发布独立程序（单文件 exe，与 GitHub Release 相同）
+# 发布内置运行时版和共享运行时版（PowerShell 7）
+./scripts/publish-desktop.ps1
+
+# 可选：自行构建单文件 exe
 
 dotnet publish src/PixelBar.App/PixelBar.App.csproj -c Release -r win-x64 --self-contained `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableMsixTooling=true `

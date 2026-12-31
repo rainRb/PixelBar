@@ -26,69 +26,9 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !$v) { throw "Missing fork version" }
           "tag=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Restore
-        run: |
-          dotnet restore src/PixelBar.App/PixelBar.App.csproj -r win-x64
-          dotnet restore PixelBar.slnx
-
-      - name: Build
-        run: dotnet build PixelBar.slnx -c Release --no-restore
-
-      - name: Pack SDK
-        run: dotnet pack src/PixelBar.Sdk/PixelBar.Sdk.csproj -c Release --no-build -o artifacts/nupkg
-
-      - name: Publish PixelBar.App (folder, for installer)
-        run: >
-          dotnet publish src/PixelBar.App/PixelBar.App.csproj
-          -c Release -r win-x64 --self-contained
-          -p:PublishSingleFile=false
-          -p:PublishTrimmed=false
-          -p:EnableMsixTooling=true
-          -p:DebugType=None
-          -p:DebugSymbols=false
-          -o publish/app-install
-
-      - name: Publish PixelBar.App (single-file portable)
-        run: >
-          dotnet publish src/PixelBar.App/PixelBar.App.csproj
-          -c Release -r win-x64 --self-contained
-          -p:PublishSingleFile=true
-          -p:PublishTrimmed=false
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:IncludeAllContentForSelfExtract=true
-          -p:EnableMsixTooling=true
-          -p:DebugType=None
-          -p:DebugSymbols=false
-          -o publish/app-portable
-
-      - name: Publish pixelbar CLI (single-file exe)
-        run: >
-          dotnet publish src/PixelBar.Cli/PixelBar.Cli.csproj
-          -c Release -r win-x64 --self-contained
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:DebugType=None
-          -p:DebugSymbols=false
-          -o publish/cli
-
-      - name: Install Inno Setup
-        run: choco install innosetup -y --no-progress
-
-      - name: Build installer
+      - name: Build both Windows x64 archives
         shell: pwsh
-        run: |
-          $v = "${{ steps.version.outputs.tag }}"
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $iscc installer\PixelBar.iss "/DMyAppVersion=$v" "/DPublishDir=$PWD\publish\app-install"
-
-      - name: Stage release artifacts
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-          $v = "${{ steps.version.outputs.tag }}"
-          Compress-Archive -LiteralPath publish/app-portable/PixelBar.App.exe -DestinationPath "artifacts/PixelBar.App-v$v-win-x64-portable.zip"
-          Copy-Item publish/cli/pixelbar.exe "artifacts/pixelbar-v$v-win-x64.exe"
-          Get-ChildItem artifacts -Filter *.exe | Format-Table Name, @{ N = 'MB'; E = { [math]::Round($_.Length / 1MB, 2) } }
+        run: ./scripts/publish-desktop.ps1
 
       - name: Write release notes
         shell: pwsh
@@ -106,7 +46,5 @@ jobs:
           fail_on_unmatched_files: true
           body_path: artifacts/RELEASE_NOTES.md
           files: |
-            artifacts/nupkg/*.nupkg
-            artifacts/PixelBar.App-v*-setup.exe
-            artifacts/PixelBar.App-v*-win-x64-portable.zip
-            artifacts/pixelbar-v*-win-x64.exe
+            artifacts/desktop/PixelBar.App-v*-win-x64-self-contained.zip
+            artifacts/desktop/PixelBar.App-v*-win-x64-shared-runtime.zip
